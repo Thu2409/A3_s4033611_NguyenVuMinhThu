@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Anatomy of the Self</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300..700;1,300..700&family=Inter:wght@200;300;400;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/p5@1.9.3/lib/p5.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/p5@1.9.3/lib/addons/p5.sound.min.js"></script>
+  <style>
+    :root{
+      --bg-0: #05070b;
+      --bg-1: #0a0f1a;
+      --ink: rgba(255,255,255,0.9);
+      --ink-dim: rgba(255,255,255,0.55);
+      --hint: rgba(255,255,255,0.35);
+    }
+    *{box-sizing:border-box}
+    html, body{ height:100%; }
+    body{
+      margin:0; 
+      background: radial-gradient(1200px 700px at 70% 20%, #10192a, var(--bg-1) 60%, var(--bg-0) 100%);
+      color:var(--ink); 
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+    }
+    header#title-block{
+      width:100%; padding: 48px 20px 20px; text-align:center;
+    }
+    header h1{ 
+      font-family: "Cormorant Garamond", serif; 
+      letter-spacing:0.02em; 
+      font-weight:500; 
+      font-size: clamp(28px, 5vw, 56px); 
+      margin:0; 
+    }
+    header p.subtitle{ 
+      max-width: 860px; margin: 10px auto 0; 
+      font-weight:300; opacity:.9; letter-spacing:0.01em; 
+    }
+    .canvas-wrap{ 
+      position:relative; width:100%; 
+      height: min(76vh, 780px); margin: 14px auto 0; 
+      max-width: 1200px; border-radius: 18px; overflow:hidden; 
+      box-shadow: 0 10px 40px rgba(0,0,0,.45) inset, 0 30px 70px rgba(0,0,0,.25);
+      background: radial-gradient(800px 500px at 30% 50%, #0b1020 0, #090d18 40%, #070a12 100%);
+    }
+    .floating-ui{ position:absolute; inset:0; pointer-events:none; }
+    .hint{
+      position:absolute; right:14px; bottom:10px; font-size:12px; letter-spacing:.06em; opacity:.4;
+      text-transform: lowercase; font-weight:300; user-select:none;
+    }
+    .badge{
+      position:absolute; left:12px; bottom:10px; font-size:12px; opacity:.35; font-weight:300; letter-spacing:.04em; user-select:none;
+    }
+    .controls{
+      position: absolute; right: 12px; top: 10px; display:flex; gap:10px; opacity:.5; font-size:12px; align-items:center;
+    }
+    .controls button{ 
+      border: 1px solid rgba(255,255,255,.15); 
+      background: rgba(255,255,255,.05); 
+      color: var(--ink);
+      padding: 6px 10px; border-radius: 999px; cursor: pointer; pointer-events:auto; backdrop-filter: blur(6px);
+    }
+    .controls button:hover{ background: rgba(255,255,255,.1) }
+    footer{ text-align:center; font-size:12px; opacity:.45; padding: 8px 0 28px }
+    @media (max-width: 768px) {
+      header#title-block { padding: 28px 12px 12px; }
+      header h1 { font-size: clamp(22px, 7vw, 36px); }
+      header p.subtitle { font-size: 0.85rem; padding: 0 10px; }
+      .canvas-wrap { height: 70vh; margin: 8px auto 0; border-radius: 12px; }
+      .controls { right: 50%; top: auto; bottom: 12px; transform: translateX(50%); gap: 14px; opacity: 0.9; }
+      .controls button { font-size: 14px; padding: 8px 14px; }
+      .hint { right: 50%; bottom: 60px; transform: translateX(50%); font-size: 11px; text-align: center; }
+      .badge { left: 50%; bottom: 40px; transform: translateX(-50%); font-size: 11px; }
+      footer { font-size: 10px; padding: 6px 0 18px; }
+    }
+    @media (max-width: 480px) {
+      header h1 { font-size: clamp(20px, 8vw, 28px); }
+      header p.subtitle { font-size: 0.8rem; }
+      .controls button { font-size: 13px; padding: 8px 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header id="title-block">
+    <h1>Anatomy of the Self</h1>
+    <p class="subtitle">“Each borrowed face exists only so the fragile core may survive.”</p>
+  </header>
+
+  <div class="canvas-wrap" id="sketch-holder">
+    <div class="floating-ui">
+      <div class="controls">
+        <button id="btnReset" title="Reset all layers (R)">Reset</button>
+        <button id="btnToggleSound" title="Toggle ambient sound (S)">Sound</button>
+      </div>
+      <div class="hint">hover to displace the layers • click to reset</div>
+    </div>
+  </div>
+
+  <footer>© 2025 — RMIT University Vietnam</footer>
+
+  <script>
+    /* ==== P5.js code (sketch) ==== */
+    let sketch = (p) => {
+  const CFG = {
+    numLayers: 9,
+    coreRadius: 32,
+    headRadius: 120,
+    driftBaseSpeed: 1.8,
+    driftAccel: 0.015,
+    jitterAmp: 0.8,
+    glow: 24,
+    maxFadeDistFactor: 0.66,
+    particleCount: 24,
+    particleRadius: 170,
+    particleSpread: 160,
+    enableSound: false,
+  };
+
+  const HUES = [286, 195, 324, 210, 165, 300, 230, 182, 340];
+  const WORDS = [
+    'memory','exile','root','identity','mask','self','drift','echo',
+    'home','skin','origin','trace','belong','absence','other','fragment'
+  ];
+
+  let layers = [];
+  let particles = [];
+  let core, center, hoverCooldown = 0, maxFadeDist;
+  let noiseGen = null, filter = null, ampEnv = null, soundOn = CFG.enableSound;
+
+  function clamp(v, lo, hi){ return Math.max(lo, Math.min(hi, v)); }
+  function hsba(h,s,b,a){ return p.color(h, s, b, a); }
+
+  // ----- Classes -----
+  class IdentityLayer{
+    constructor(idx, total){
+      this.idx = idx;
+      this.total = total;
+      const t = idx / (total-1 || 1);
+      this.rx = p.map(t, 0, 1, CFG.coreRadius*1.6, Math.min(p.width, p.height)*0.42);
+      this.ry = p.map(t, 0, 1, CFG.coreRadius*1.2, Math.min(p.width, p.height)*0.36);
+      this.pos = (center ? center.copy() : p.createVector(p.width/2, p.height/2)).add(p.randomGaussian(0, 1.2), p.randomGaussian(0, 1.2));
+      this.vel = p.createVector(0,0);
+      this.acc = p.createVector(0,0);
+      const hue = HUES[idx % HUES.length];
+      this.baseAlpha = p.map(idx, 0, total-1, 18, 38);
+      this.col = hsba(hue, 65, 95, this.baseAlpha);
+      this.state = 'stacked';
+      this.noiseSeed = p.random(10000);
+    }
+
+    triggerDrift(){
+      if(this.state !== 'stacked') return;
+      this.state = 'drifting';
+      const dir = p5.Vector.sub(this.pos, center || p.createVector(p.width/2,p.height/2));
+      if (dir.mag() < 0.01) dir.set(p.random(-1,1), p.random(-1,1));
+      dir.normalize();
+      dir.rotate(p.random(-0.3, 0.3));
+      this.vel = dir.mult(CFG.driftBaseSpeed * p.random(0.85, 1.2));
+      this.acc = dir.copy().mult(CFG.driftAccel * p.random(0.9, 1.1));
+      if(soundOn) playSlide();
+    }
+
+    reset(){
+      this.state = 'stacked';
+      this.pos = (center ? center.copy() : p.createVector(p.width/2, p.height/2)).add(p.randomGaussian(0, 1.2), p.randomGaussian(0, 1.2));
+      this.vel.mult(0); this.acc.mult(0);
+    }
+
+    update(){
+      if(this.state === 'stacked'){
+        const n = p.noise(this.noiseSeed + p.frameCount*0.01);
+        const jitterX = (n - 0.5) * CFG.jitterAmp;
+        const jitterY = (p.noise(this.noiseSeed + 999 + p.frameCount*0.01) - 0.5) * CFG.jitterAmp;
+        const back = p5.Vector.sub(center, this.pos).mult(0.05);
+        this.pos.add(jitterX + back.x, jitterY + back.y);
+      } else if(this.state === 'drifting'){
+        this.vel.add(this.acc);
+        this.pos.add(this.vel);
+        this.vel.mult(0.995);
+        const d = p5.Vector.dist(this.pos, center);
+        if(d > maxFadeDist * 1.15) this.state = 'gone';
+      }
+    }
+
+    draw(){
+      if(this.state === 'gone') return;
+      const d = p5.Vector.dist(this.pos, center);
+      const alpha = clamp(p.map(d, 0, maxFadeDist, this.baseAlpha, 0), 0, this.baseAlpha);
+      const c = hsba(p.hue(this.col), p.saturation(this.col), p.brightness(this.col), alpha);
+
+      p.push();
+      p.translate(this.pos.x, this.pos.y);
+      const rot = p.noise(this.noiseSeed + p.frameCount*0.004) * 0.12 - 0.06;
+      p.rotate(rot);
+
+      const ctx = p.drawingContext;
+      const prevBlur = ctx.shadowBlur;
+      const prevColor = ctx.shadowColor;
+      ctx.shadowBlur = CFG.glow;
+      try { ctx.shadowColor = p.color(p.hue(c), p.saturation(c), p.brightness(c), alpha*2); } catch(e){ ctx.shadowColor = 'rgba(255,255,255,0.05)'; }
+
+      p.noStroke();
+      p.fill(c);
+      p.ellipse(0, 0, this.rx, this.ry);
+
+      ctx.shadowBlur = prevBlur;
+      ctx.shadowColor = prevColor;
+      p.pop();
+    }
+  }
+
+  class Core{
+    constructor(){ this.pulse = 0; }
+    clickPulse(){ this.pulse = 1; if(soundOn) playHeartbeat(); }
+    update(){ this.pulse *= 0.94; }
+    draw(){
+      const base = CFG.coreRadius;
+      const beat = 1 + 0.06 * Math.sin(p.frameCount*0.12) + 0.18 * this.pulse;
+      const r = base * beat;
+      const ctx = p.drawingContext;
+      const prevBlur = ctx.shadowBlur;
+      const prevColor = ctx.shadowColor;
+      ctx.shadowBlur = CFG.glow * 1.3;
+      ctx.shadowColor = 'rgba(255,255,255,0.45)';
+
+      p.noStroke();
+      p.fill(0, 0, 100, 28);
+      p.ellipse(center.x, center.y, r*1.8, r*1.8);
+
+      ctx.shadowBlur = CFG.glow * 0.9;
+      ctx.shadowColor = 'rgba(255,255,255,0.65)';
+      p.fill(0, 0, 100, 70);
+      p.ellipse(center.x, center.y, r, r);
+
+      ctx.shadowBlur = prevBlur; ctx.shadowColor = prevColor;
+    }
+  }
+
+  class TextParticle{
+    constructor(word, i){
+      this.word = word;
+      this.baseAngle = p.random(p.TWO_PI);
+      this.speed = p.random(0.001, 0.004) * (p.random() < 0.5 ? 1 : -1);
+      this.baseR = CFG.particleRadius + p.random(-CFG.particleSpread, CFG.particleSpread);
+      this.size = p.random(12, 18);
+      this.noiseSeed = p.random(10000);
+    }
+    update(){}
+    draw(intactRatio){
+      const t = p.frameCount;
+      const n = p.noise(this.noiseSeed + t*0.003);
+      const r = this.baseR * (0.9 + n*0.2);
+      const ang = this.baseAngle + t*this.speed;
+      const x = center.x + Math.cos(ang) * r;
+      const y = center.y + Math.sin(ang) * r * 0.82;
+      let a = p.map(intactRatio, 0, 1, 0, 70) * (0.8 + 0.2*Math.sin(t*0.02 + this.baseAngle));
+      a = clamp(a, 0, 80);
+
+      p.push();
+      p.noStroke();
+      p.fill(0, 0, 100, a);
+      p.textAlign(p.CENTER, p.CENTER);
+      p.textSize(this.size);
+      p.text(this.word, x, y);
+      p.pop();
+    }
+  }
+
+  // ----- p5 lifecycle -----
+  p.setup = () => {
+    const holder = document.getElementById('sketch-holder');
+    const rect = holder.getBoundingClientRect();
+    p.createCanvas(rect.width, rect.height).parent('sketch-holder');
+    p.pixelDensity(Math.min(2, window.devicePixelRatio || 1));
+    p.colorMode(p.HSB, 360,100,100,100);
+    p.textFont('Inter');
+    p.noiseDetail(4, 0.5);
+
+    center = p.createVector(p.width/2, p.height/2);
+    maxFadeDist = Math.min(p.width, p.height) * CFG.maxFadeDistFactor;
+
+    layers = [];
+    for(let i = 0; i < CFG.numLayers; i++) layers.push(new IdentityLayer(i, CFG.numLayers));
+
+    particles = [];
+    for(let i = 0; i < CFG.particleCount; i++) particles.push(new TextParticle(WORDS[i % WORDS.length], i));
+
+    core = new Core();
+
+    document.getElementById('btnReset').addEventListener('click', () => doReset());
+    document.getElementById('btnToggleSound').addEventListener('click', () => toggleSound());
+
+    setupSound();
+  };
+
+  p.windowResized = () => {
+    const holder = document.getElementById('sketch-holder');
+    const rect = holder.getBoundingClientRect();
+    p.resizeCanvas(rect.width, rect.height);
+    if(center) center.set(p.width/2, p.height/2);
+    maxFadeDist = Math.min(p.width, p.height) * CFG.maxFadeDistFactor;
+  };
+
+  p.draw = () => {
+    // keep center accurate every frame
+    if(!center) center = p.createVector(p.width/2, p.height/2);
+    else center.set(p.width/2, p.height/2);
+
+    p.background(225, 30, 4, 100);
+    p.blendMode(p.ADD);
+
+    for(let i = 0; i < layers.length; i++){
+      layers[i].update();
+      layers[i].draw();
+    }
+
+    p.blendMode(p.ADD);
+    core.update();
+    core.draw();
+
+    p.blendMode(p.BLEND);
+    const intact = layers.filter(l => l.state === 'stacked').length;
+    const intactRatio = intact / layers.length;
+    for(const tp of particles) tp.draw(intactRatio);
+
+    if (hoverCooldown > 0) hoverCooldown--;
+
+let inside = false;
+
+// Desktop hover
+if (p.mouseX !== undefined && p.mouseY !== undefined) {
+  if (p.dist(p.mouseX, p.mouseY, center.x, center.y) < CFG.headRadius) {
+    inside = true;
+  }
+}
+
+// Mobile touch-as-hover
+if (p.touches && p.touches.length > 0) {
+  const t = p.touches[0];
+  const tx = t.x || t.clientX;
+  const ty = t.y || t.clientY;
+  if (p.dist(tx, ty, center.x, center.y) < CFG.headRadius) {
+    inside = true;
+  }
+}
+
+if (inside && hoverCooldown === 0) {
+  peelOutermost();
+  hoverCooldown = 24;
+}
+
+  };
+
+  p.mousePressed = () => {
+    const anyMoved = layers.some(l => l.state !== 'stacked');
+    if(anyMoved) doReset();
+    core.clickPulse();
+  };
+
+  p.touchStarted = () => {
+  p.mousePressed(); 
+  return true;
+};
+
+
+  // ----- Actions -----
+  function peelOutermost(){
+    for(let i = layers.length - 1; i >= 0; i--){
+      if(layers[i].state === 'stacked'){ layers[i].triggerDrift(); break; }
+    }
+  }
+
+  function doReset(){
+    for(const l of layers) l.reset();
+    if(soundOn) gentlyBreathe();
+  }
+
+  // ----- Sound (safe) -----
+  function setupSound(){
+    try {
+      if(typeof p5 !== 'undefined' && typeof p5.Noise === 'function'){
+        noiseGen = new p5.Noise('white');
+        filter = new p5.BandPass();
+        ampEnv = new p5.Envelope();
+      } else if (typeof Noise !== 'undefined' && typeof BandPass !== 'undefined' && typeof Envelope !== 'undefined') {
+        noiseGen = new Noise('white');
+        filter = new BandPass();
+        ampEnv = new Envelope();
+      } else {
+        console.warn('p5.sound constructors not found — sound disabled');
+        soundOn = false;
+        return;
+      }
+
+      // connect chain and settings (guard calls)
+      if(noiseGen && filter){
+        if(typeof noiseGen.disconnect === 'function') noiseGen.disconnect();
+        if(typeof noiseGen.connect === 'function') noiseGen.connect(filter);
+      }
+      if(ampEnv && typeof ampEnv.setADSR === 'function') ampEnv.setADSR(0.05, 0.2, 0.0, 0.4);
+      if(ampEnv && typeof ampEnv.setRange === 'function') ampEnv.setRange(0.1, 0.0);
+      if(filter && typeof filter.freq === 'function') filter.freq(1200);
+      if(filter && typeof filter.res === 'function') filter.res(6);
+      if(noiseGen && typeof noiseGen.amp === 'function') noiseGen.amp(0);
+      if(soundOn && noiseGen && typeof noiseGen.start === 'function') noiseGen.start();
+    } catch (err) {
+      console.warn('setupSound error:', err);
+      soundOn = false;
+      noiseGen = filter = ampEnv = null;
+    }
+  }
+
+  function playSlide(){
+    if(!soundOn || !noiseGen || !ampEnv || !filter) return;
+    try{
+      if(typeof filter.freq === 'function') filter.freq(p.random(900,1600));
+      ampEnv.play && ampEnv.play(noiseGen);
+    } catch(e){ /* ignore playback errors */ }
+  }
+
+  function gentlyBreathe(){
+    if(!soundOn || !noiseGen || !ampEnv || !filter) return;
+    try{
+      if(typeof filter.freq === 'function') filter.freq(600);
+      if(typeof ampEnv.setADSR === 'function') ampEnv.setADSR(0.6,0.6,0.0,0.8);
+      if(typeof ampEnv.setRange === 'function') ampEnv.setRange(0.05,0.0);
+      ampEnv.play && ampEnv.play(noiseGen);
+      setTimeout(() => {
+        if(ampEnv && typeof ampEnv.setADSR === 'function') ampEnv.setADSR(0.05,0.2,0.0,0.4);
+        if(ampEnv && typeof ampEnv.setRange === 'function') ampEnv.setRange(0.1,0.0);
+      }, 1200);
+    } catch(e){}
+  }
+
+  function playHeartbeat(){
+    if(!soundOn || !noiseGen || !ampEnv || !filter) return;
+    try{
+      if(typeof filter.freq === 'function') filter.freq(1500);
+      if(typeof ampEnv.setADSR === 'function') ampEnv.setADSR(0.01,0.08,0.0,0.12);
+      if(typeof ampEnv.setRange === 'function') ampEnv.setRange(0.12,0.0);
+      ampEnv.play && ampEnv.play(noiseGen);
+      setTimeout(() => ampEnv.play && ampEnv.play(noiseGen), 120);
+      setTimeout(() => {
+        if(ampEnv && typeof ampEnv.setADSR === 'function') ampEnv.setADSR(0.05,0.2,0.0,0.4);
+        if(ampEnv && typeof ampEnv.setRange === 'function') ampEnv.setRange(0.1,0.0);
+        if(filter && typeof filter.freq === 'function') filter.freq(1200);
+      }, 400);
+    } catch(e){}
+  }
+
+  function toggleSound(){
+    soundOn = !soundOn;
+    const btn = document.getElementById('btnToggleSound');
+    if(btn) btn.textContent = soundOn ? 'Sound: On' : 'Sound';
+    if(!noiseGen || !filter || !ampEnv){
+      setupSound();
+    }
+    if(soundOn){
+      try { if(p.getAudioContext && p.getAudioContext().state !== 'running') p.userStartAudio(); } catch(e){}
+      if(noiseGen && typeof noiseGen.start === 'function') noiseGen.start();
+      gentlyBreathe();
+    } else {
+      if(noiseGen && typeof noiseGen.stop === 'function') noiseGen.stop();
+    }
+  }
+
+  // Keyboard shortcuts
+  p.keyPressed = () => {
+    if(p.key === 'r' || p.key === 'R') doReset();
+    if(p.key === 's' || p.key === 'S') toggleSound();
+  };
+};
+    new p5(sketch);
+  </script>
+</body>
+</html>
